@@ -1,0 +1,26 @@
+{
+  "name": "COMP CARD SIMULATOR — 모바일 컴카드 시뮬레이터",
+  "short_name": "CompCard",
+  "description": "모델 1인용 3종 레이아웃 오프라인 컴카드 시뮬레이터 (출력 제외 · 시뮬레이션 전용)",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101114",
+  "theme_color": "#101114",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
