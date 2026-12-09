@@ -1,5 +1,5 @@
 // COMP CARD SIMULATOR Mobile PWA — 오프라인 캐시 Service Worker
-const CACHE_NAME = 'compcard-mobile-sim-v1';
+const CACHE_NAME = 'compcard-mobile-sim-v2';
 const ASSETS = [
   './',
   './index.html',

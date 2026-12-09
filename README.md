@@ -1,11 +1,17 @@
 # COMP CARD SIMULATOR (모바일 PWA)
 
-모델 1인용 3종 레이아웃 오프라인 컴카드 시뮬레이터입니다. (출력 기능 제외 · 시뮬레이션 전용)
+모델 1인용 **6종 레이아웃(4컷~8컷 지원)** 오프라인 컴카드 시뮬레이터입니다. (출력 기능 제외 · 시뮬레이션 전용)
 
 ## 주요 기능
-- **레이아웃 3종 비교·선택** (Editorial Minimal 1+4 · Commercial Grid 1+4 · Runway Magazine 1+3)
+- **레이아웃 6종 비교·선택**
+  1. Editorial Minimal (총 5컷 · 1+4 비대칭)
+  2. Commercial Grid (총 5컷 · 1+4 균형 2×2)
+  3. Runway Magazine (총 4컷 · 1+3 대형 마스트헤드)
+  4. Portfolio Contact Sheet (총 7컷 · 1+6 3×2 콘택트 시트 확장형)
+  5. Casting Collage Deluxe (총 8컷 · 1+7 대형 히어로+2×2+하단 2컷 확장형)
+  6. Atelier Digital Polaroid (총 5컷 · 1+4 최상단 스펙+디지탈 폴라로이드형)
 - **원본 2:3 세로 비율 유지** (사진 잘림 방지)
-- **사진첩 다중 업로드** 및 원클릭 전체 슬롯 자동 배치
+- **사진첩 다중 업로드** 및 원클릭 최대 8슬롯 자동 배치
 - **남녀/공용 통합 신체사이즈 입력** (여성 BUST·DRESS / 남성 CHEST·SUIT / 공용 TOP)
 - **앞면 / 뒷면 / 양면 전환** 및 **전체화면 미리보기**
 - **100% 로컬 처리**: 업로드한 사진은 외부 서버로 전송되지 않고 기기 브라우저에서만 처리됩니다.
@@ -15,4 +21,4 @@
 - **안드로이드(Chrome)**: 페이지 접속 → 우측 상단 메뉴(⋮) → **앱 설치** 또는 **홈 화면에 추가**
 
 ## 무료 예시 사진 출처
-기본 포함된 예시 사진 6장은 Wikimedia Commons 무료 라이선스(CC0 / CC BY / CC BY-SA) 이미지입니다. 자세한 출처는 [LICENSES.md](./LICENSES.md)를 참고하세요.
+기본 포함된 예시 사진 8장은 Wikimedia Commons 무료 라이선스(CC0 / CC BY / CC BY-SA) 이미지입니다. 자세한 출처는 [LICENSES.md](./LICENSES.md)를 참고하세요.
