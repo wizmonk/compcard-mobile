@@ -467,6 +467,13 @@
       opacity: 0; pointer-events: none;
     }
     .interactive-card .card-slot.is-selected .slot-badge { opacity: 1; }
+    .card-slot.is-empty { background: var(--card-soft); }
+    .card-slot .empty-label {
+      position: absolute; inset: 6px; display: grid; place-items: center; text-align: center;
+      border: 1.5px dashed var(--card-line); color: var(--card-muted);
+      font-size: 11px; font-weight: 700; letter-spacing: 0.08em; pointer-events: none;
+    }
+    .gal-pill.used { left: auto; right: 4px; color: #f3d7a3; }
 
     /* 레이아웃 1: Editorial Minimal */
     .tpl-editorial.side-front { display: flex; flex-direction: column; padding: var(--card-pad); }
@@ -882,9 +889,9 @@
 
           <div class="group">
             <div class="group-head">
-              <span class="group-title">내 사진 &amp; 무료 예시 사진</span>
+              <span class="group-title" id="galleryTitle">내 사진 &amp; 무료 예시 사진</span>
               <label class="btn btn-primary btn-sm">
-                + 사진 추가
+                + 사진 여러 장 추가
                 <input type="file" id="inputUploadPanel" accept="image/*" multiple hidden />
               </label>
             </div>
@@ -893,7 +900,7 @@
               <button id="btnClearUploads" class="link-btn" type="button">업로드 비우기</button>
             </div>
             <div id="photoGallery" class="photo-gallery"></div>
-            <p class="note">기본 예시 사진 8장은 Wikimedia Commons CC0/CC-BY 무료 라이선스입니다.</p>
+            <p class="note" id="galleryNote">사진을 여러 장 올리면 예시 사진 없이 올린 사진만으로 배치됩니다. 기본 예시 사진 8장은 Wikimedia Commons CC0/CC-BY 무료 라이선스입니다.</p>
           </div>
 
           <div class="group">
@@ -1077,6 +1084,14 @@
         };
       }
 
+      const ALL_SLOTS = ['front', 'back1', 'back2', 'back3', 'back4', 'back5', 'back6', 'back7'];
+      function emptySlot() {
+        return { src: '', file: '', zoom: 100, panX: 50, panY: 50, brightness: 100, contrast: 100, grayscale: false, fitContain: true };
+      }
+      function slotFromPhoto(it) {
+        return { ...emptySlot(), src: it.src, file: it.file };
+      }
+
       function defaultState() {
         return {
           step: 1,
@@ -1188,7 +1203,21 @@
       function makeSlotEl(slotKey, extraClass, interactive) {
         const d = state.slots[slotKey];
         const div = document.createElement('div');
-        div.className = `card-slot ${d.fitContain === false ? 'fit-cover' : ''} ${extraClass} ${interactive && state.activeSlot === slotKey ? 'is-selected' : ''}`;
+        div.className = `card-slot ${d.src ? '' : 'is-empty'} ${d.fitContain === false ? 'fit-cover' : ''} ${extraClass} ${interactive && state.activeSlot === slotKey ? 'is-selected' : ''}`;
+        if (!d.src) {
+          const ph = document.createElement('span');
+          ph.className = 'empty-label';
+          ph.textContent = interactive ? '＋ 사진 없음' : 'PHOTO';
+          div.appendChild(ph);
+          if (interactive) {
+            const b = document.createElement('span');
+            b.className = 'slot-badge';
+            b.textContent = SLOT_LABELS[slotKey];
+            div.appendChild(b);
+            attachDrag(div, slotKey);
+          }
+          return div;
+        }
         const img = document.createElement('img');
         img.src = d.src;
         img.alt = SLOT_LABELS[slotKey];
@@ -1215,6 +1244,7 @@
         el.addEventListener('pointerdown', (e) => {
           e.preventDefault();
           selectSlot(key, true);
+          if (!state.slots[key].src) return;
           const s = state.slots[key];
           drag = true; moved = false; sx = e.clientX; sy = e.clientY; ox = s.panX; oy = s.panY;
           try { el.setPointerCapture(e.pointerId); } catch {}
@@ -1425,7 +1455,7 @@
       function renderAll() {
         const pill = document.getElementById('statusPill');
         if (userUploads.length > 0) {
-          pill.textContent = `내 사진 ${userUploads.length}장 적용됨`;
+          pill.textContent = `내 사진 ${userUploads.length}장만 사용 중`;
           pill.classList.add('has-uploads');
         } else {
           pill.textContent = '무료 예시 사진 8장 사용 중';
@@ -1508,14 +1538,20 @@
         const gal = document.getElementById('photoGallery');
         gal.innerHTML = '';
         const curSrc = state.slots[state.activeSlot].src;
-        [...userUploads, ...SAMPLE_PHOTOS].forEach((it) => {
+        const hasUploads = userUploads.length > 0;
+        document.getElementById('galleryTitle').textContent = hasUploads ? '내 사진 (눌러서 선택 슬롯에 배치)' : '내 사진 & 무료 예시 사진';
+        document.getElementById('galleryNote').textContent = hasUploads
+          ? '예시 사진은 제외됐습니다. 사진을 누르면 선택한 슬롯에 배치되고, 슬롯보다 많은 사진은 여기에 보관됩니다.'
+          : '사진을 여러 장 올리면 예시 사진 없이 올린 사진만으로 배치됩니다. 기본 예시 사진 8장은 Wikimedia Commons CC0/CC-BY 무료 라이선스입니다.';
+        // 올린 사진이 있으면 예시 사진은 갤러리에서도 제외 (올린 사진만으로 배치)
+        (hasUploads ? userUploads : SAMPLE_PHOTOS).forEach((it) => {
+          const usedIn = ALL_SLOTS.filter((k) => state.slots[k].src === it.src).map((k) => SLOT_LABELS[k]);
           const el = document.createElement('div');
           el.className = `gal-item ${curSrc === it.src ? 'selected' : ''}`;
-          el.innerHTML = `<span class="gal-pill ${it.isSample ? 'sample' : ''}">${it.isSample ? '예시' : '내 사진'}</span><img src="${it.src}" alt="${esc(it.tag)}" /><span class="gal-cap">${esc(it.tag)}</span>`;
+          el.innerHTML = `<span class="gal-pill ${it.isSample ? 'sample' : ''}">${it.isSample ? '예시' : '내 사진'}</span>${usedIn.length ? `<span class="gal-pill used">${esc(usedIn.join(' · '))}</span>` : ''}<img src="${it.src}" alt="${esc(it.tag)}" /><span class="gal-cap">${esc(it.tag)}</span>`;
           el.addEventListener('click', () => {
-            const s = state.slots[state.activeSlot];
-            s.src = it.src; s.file = it.file; s.zoom = 100; s.panX = 50; s.panY = 50; s.fitContain = true;
-            renderEditorCards();
+            state.slots[state.activeSlot] = slotFromPhoto(it);
+            renderAll();
             syncPhotoPanel();
             toast(`${SLOT_LABELS[state.activeSlot]} 사진 교체 완료`);
           });
@@ -1586,7 +1622,8 @@
         document.getElementById('panelDesign').classList.toggle('active', name === 'design');
       }
 
-      function handleFiles(fileList, autoFill) {
+      // mode: 'top'(1단계에서 새로 고른 사진만으로 다시 배치) / 'panel'(편집 화면에서 추가)
+      function handleFiles(fileList, mode) {
         const files = Array.from(fileList || []).filter((f) => f.type && f.type.startsWith('image/'));
         if (!files.length) return;
         const wasEmpty = userUploads.length === 0;
@@ -1596,24 +1633,39 @@
           tag: f.name.replace(/\.[^.]+$/, '').slice(0, 12) || `내 사진 ${userUploads.length + i + 1}`,
           isSample: false,
         }));
-        userUploads = [...items, ...userUploads];
-        if (autoFill && (wasEmpty || state.step === 1)) {
-          autoFillUploads(false);
-        } else if (items.length === 1 && state.step === 2) {
-          const s = state.slots[state.activeSlot];
-          s.src = items[0].src; s.file = items[0].file; s.zoom = 100; s.panX = 50; s.panY = 50; s.fitContain = true;
+        userUploads = [...userUploads, ...items];
+        let msg;
+        if (mode === 'top' || wasEmpty) {
+          // 예시 사진을 모두 빼고 이번에 올린 사진만으로 앞면·뒷면 슬롯을 채움
+          // (슬롯보다 적으면 나머지는 빈 슬롯, 많으면 갤러리에 보관)
+          autoFillUploads(false, items);
+          msg = `내 사진 ${items.length}장만으로 배치했습니다. (예시 사진 제외)`;
+        } else if (items.length === 1) {
+          state.slots[state.activeSlot] = slotFromPhoto(items[0]);
+          msg = `${SLOT_LABELS[state.activeSlot]}에 사진을 배치했습니다.`;
+        } else {
+          // 추가 업로드: 빈 슬롯부터 새 사진으로 채우고, 남는 사진은 갤러리에 보관
+          let filled = 0;
+          for (const k of ALL_SLOTS) {
+            if (filled >= items.length) break;
+            if (!state.slots[k].src) { state.slots[k] = slotFromPhoto(items[filled]); filled += 1; }
+          }
+          msg = filled > 0
+            ? `내 사진 ${items.length}장 추가 — 빈 슬롯 ${filled}곳에 배치했습니다.`
+            : `내 사진 ${items.length}장을 갤러리에 추가했습니다. 사진을 눌러 슬롯에 배치하세요.`;
         }
         renderAll();
-        toast(`내 사진 ${items.length}장을 불러왔습니다!`);
+        toast(msg);
       }
 
-      function autoFillUploads(showMsg) {
-        if (!userUploads.length) return;
-        ['front', 'back1', 'back2', 'back3', 'back4', 'back5', 'back6', 'back7'].forEach((k, idx) => {
-          const it = userUploads[idx % userUploads.length];
-          state.slots[k] = { ...state.slots[k], src: it.src, file: it.file, zoom: 100, panX: 50, panY: 50, fitContain: true };
+      // 올린 사진만으로 전체 슬롯 재배치 (부족한 슬롯은 비움, 예시 사진으로 채우지 않음)
+      function autoFillUploads(showMsg, items) {
+        const list = items || userUploads;
+        if (!list.length) return;
+        ALL_SLOTS.forEach((k, idx) => {
+          state.slots[k] = list[idx] ? slotFromPhoto(list[idx]) : emptySlot();
         });
-        if (showMsg) { renderAll(); toast('내 사진으로 전체 슬롯을 자동 배치했습니다.'); }
+        if (showMsg) { renderAll(); toast('내 사진만으로 전체 슬롯을 자동 배치했습니다.'); }
       }
 
       function renderFullscreen() {
@@ -1729,8 +1781,8 @@
           toast('레이아웃 선택 완료 — 사진과 사이즈를 자유롭게 시뮬레이션하세요.');
         }));
 
-        document.getElementById('inputUploadTop').addEventListener('change', (e) => { handleFiles(e.target.files, true); e.target.value = ''; });
-        document.getElementById('inputUploadPanel').addEventListener('change', (e) => { handleFiles(e.target.files, false); e.target.value = ''; });
+        document.getElementById('inputUploadTop').addEventListener('change', (e) => { handleFiles(e.target.files, 'top'); e.target.value = ''; });
+        document.getElementById('inputUploadPanel').addEventListener('change', (e) => { handleFiles(e.target.files, 'panel'); e.target.value = ''; });
         document.getElementById('btnAutoFill').addEventListener('click', () => autoFillUploads(true));
         document.getElementById('btnClearUploads').addEventListener('click', () => {
           userUploads.forEach((u) => { try { URL.revokeObjectURL(u.src); } catch {} });
