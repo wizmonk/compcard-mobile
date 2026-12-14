@@ -692,6 +692,29 @@
       display: flex; justify-content: space-between; gap: 1cqw;
       font-size: 1.45cqw; letter-spacing: 0.08em; color: var(--card-muted); text-transform: uppercase; white-space: nowrap;
     }
+
+    /* 내보내기 (PDF·인쇄) */
+    .export-bar { display: flex; gap: 8px; }
+    .export-bar .btn { flex: 1; min-height: 48px; font-size: 14px; }
+    .export-bar .btn[disabled] { opacity: 0.55; pointer-events: none; }
+    #printArea { display: none; }
+
+    @media print {
+      @page { size: A5 portrait; margin: 0; }
+      body { background: #fff; padding: 0; }
+      .topbar, #step1View, #step2View, .fs-modal, .toast { display: none !important; }
+      #printArea { display: block !important; }
+      #printArea .print-page {
+        width: 148mm; height: 210mm;
+        page-break-after: always; break-after: page;
+        overflow: hidden;
+      }
+      #printArea .print-page:last-child { page-break-after: auto; break-after: auto; }
+      #printArea .comp-card {
+        width: 148mm; height: 210mm; box-shadow: none;
+        -webkit-print-color-adjust: exact; print-color-adjust: exact;
+      }
+    }
   </style>
 </head>
 <body>
@@ -835,7 +858,11 @@
           <div id="edFrontBox" class="mount-box"></div>
           <div id="edBackBox" class="mount-box" style="display:none;"></div>
         </div>
-        <p class="stage-hint">카드의 사진을 탭해 선택한 뒤, 손가락으로 드래그해 위치를 맞출 수 있습니다.</p>
+        <div class="export-bar">
+          <button id="btnPdf" class="btn btn-primary" type="button">PDF 다운로드 (양면)</button>
+          <button id="btnPrint" class="btn btn-secondary" type="button">인쇄</button>
+        </div>
+        <p class="stage-hint">카드의 사진을 탭해 선택한 뒤, 손가락으로 드래그해 위치를 맞출 수 있습니다. PDF·인쇄는 앞면·뒷면 2페이지(A5)로 나옵니다.</p>
       </section>
 
       <!-- 하단/우측 3탭 컨트롤 -->
@@ -1008,6 +1035,8 @@
     </div>
     <div id="fsBody" class="fs-body"></div>
   </div>
+
+  <div id="printArea" aria-hidden="true"></div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -1602,6 +1631,91 @@
         }
       }
 
+      /* ==================== PDF 다운로드 · 인쇄 ==================== */
+      const PDF_LIBS = [
+        'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+        'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',
+      ];
+      let pdfLibsPromise = null;
+      function loadPdfLibs() {
+        if (window.html2canvas && window.jspdf) return Promise.resolve();
+        if (!pdfLibsPromise) {
+          pdfLibsPromise = PDF_LIBS.reduce((chain, src) => chain.then(() => new Promise((resolve, reject) => {
+            const sc = document.createElement('script');
+            sc.src = src;
+            sc.onload = resolve;
+            sc.onerror = () => reject(new Error(src));
+            document.head.appendChild(sc);
+          })), Promise.resolve()).catch((e) => { pdfLibsPromise = null; throw e; });
+        }
+        return pdfLibsPromise;
+      }
+
+      function waitImages(root) {
+        return Promise.all([...root.querySelectorAll('img')].map((img) => {
+          if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+          return new Promise((resolve) => {
+            img.addEventListener('load', resolve, { once: true });
+            img.addEventListener('error', resolve, { once: true });
+            setTimeout(resolve, 5000);
+          });
+        }));
+      }
+
+      async function downloadPdf() {
+        const btn = document.getElementById('btnPdf');
+        const label = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'PDF 만드는 중…';
+        // 화면 밖에서 선택 표시 없는 카드로 렌더링 (740px × 2배 = A5 약 250dpi)
+        const stage = document.createElement('div');
+        stage.style.cssText = 'position:fixed;left:-10000px;top:0;width:740px;pointer-events:none;';
+        document.body.appendChild(stage);
+        try {
+          await loadPdfLibs();
+          const { jsPDF } = window.jspdf;
+          const pdf = new jsPDF({ unit: 'mm', format: [148, 210], orientation: 'portrait', compress: true });
+          for (const [i, side] of ['front', 'back'].entries()) {
+            stage.innerHTML = '';
+            stage.appendChild(buildCard(state.template, side, false));
+            await waitImages(stage);
+            if (document.fonts && document.fonts.ready) await document.fonts.ready;
+            const canvas = await window.html2canvas(stage.firstElementChild, {
+              scale: 2, useCORS: true, logging: false, backgroundColor: '#ffffff',
+            });
+            if (i > 0) pdf.addPage([148, 210], 'portrait');
+            pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 148, 210);
+          }
+          const name = (state.profile.nameEn || state.profile.nameKo || 'compcard')
+            .trim().replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '-') || 'compcard';
+          pdf.save(`${name}-compcard.pdf`);
+          toast('PDF를 다운로드했습니다. (앞면·뒷면 2페이지)');
+        } catch (e) {
+          toast('PDF를 만들지 못했습니다. 인터넷 연결을 확인하거나 인쇄 버튼을 이용해 주세요.');
+        } finally {
+          stage.remove();
+          btn.disabled = false;
+          btn.textContent = label;
+        }
+      }
+
+      function preparePrintArea() {
+        const area = document.getElementById('printArea');
+        area.innerHTML = '';
+        for (const side of ['front', 'back']) {
+          const page = document.createElement('div');
+          page.className = 'print-page';
+          page.appendChild(buildCard(state.template, side, false));
+          area.appendChild(page);
+        }
+      }
+
+      function printCards() {
+        preparePrintArea();
+        // 인쇄 미리보기에서 사진이 빠지지 않도록 로드 후 인쇄
+        waitImages(document.getElementById('printArea')).then(() => window.print());
+      }
+
       function bindEvents() {
         document.querySelectorAll('.step-pill').forEach((b) => b.addEventListener('click', () => {
           state.step = Number(b.dataset.step); saveState(); renderAll(); window.scrollTo(0, 0);
@@ -1630,6 +1744,9 @@
         document.querySelectorAll('.panel-tab').forEach((t) => t.addEventListener('click', () => activateTab(t.dataset.panel)));
 
         // 전체화면 미리보기
+        document.getElementById('btnPdf').addEventListener('click', downloadPdf);
+        document.getElementById('btnPrint').addEventListener('click', printCards);
+        window.addEventListener('beforeprint', preparePrintArea);
         document.getElementById('btnFullscreen').addEventListener('click', () => {
           state.fsSide = state.sideView;
           document.getElementById('fsModal').classList.add('open');
